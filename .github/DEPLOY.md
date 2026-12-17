@@ -6,7 +6,7 @@ publish`, then SSH to the box and roll the stack** behind `caddy-docker-proxy`.
 
 |                    | Production                                   |
 | ------------------ | -------------------------------------------- |
-| Domain             | `myportal.idealbusiness.au`                  |
+| Domain             | `australianbusinessportal.com`                  |
 | Workflow           | `.github/workflows/deploy.yml` (manual run)  |
 | Orchestration      | `aspire publish` → `docker-compose.yaml`     |
 | Image              | `ghcr.io/<owner>/business-portal-server`     |
@@ -38,7 +38,7 @@ redeploys, take effect immediately (no restart), and are not passed through CI.
 | `SERVER_HOST`                | `<lightsail-static-ip>`          |
 | `SERVER_USER`                | `ubuntu`                         |
 | `BUSINESSPORTAL_REMOTE_DIR`  | `/home/ubuntu/business-portal`   |
-| `BUSINESSPORTAL_PUBLIC_HOST` | `myportal.idealbusiness.au`      |
+| `BUSINESSPORTAL_PUBLIC_HOST` | `australianbusinessportal.com`      |
 | `BUSINESSPORTAL_ADMIN_EMAIL` | `you@example.com.au`             |
 
 ### Secrets
@@ -66,7 +66,7 @@ enter them in Admin → Settings instead.
    network if missing; run the proxy container once — it issues Let's Encrypt certs
    automatically per the compose labels).
 4. Add the deploy key's public half to `~/.ssh/authorized_keys`.
-5. DNS A record `myportal.idealbusiness.au` → the static IP.
+5. DNS A record `australianbusinessportal.com` → the static IP.
 
 Then: **Actions → Build and Deploy → Run workflow**.
 

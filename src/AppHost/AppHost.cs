@@ -6,7 +6,7 @@ var builder = DistributedApplication.CreateBuilder(args);
 // Public hostname the deployed site answers on (Caddy vhost). Override via AppHost
 // configuration/user-secrets: "PublicHost". Trimmed so a stray newline can't corrupt
 // the Caddy label and silently break routing.
-var publicHost = (builder.Configuration["PublicHost"] ?? "myportal.idealbusiness.au").Trim();
+var publicHost = (builder.Configuration["PublicHost"] ?? "australianbusinessportal.com").Trim();
 
 builder.AddDockerComposeEnvironment("businessportal-compose")
     .WithDashboard(false)

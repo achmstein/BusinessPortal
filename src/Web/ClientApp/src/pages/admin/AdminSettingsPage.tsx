@@ -302,7 +302,7 @@ export function AdminSettingsPage() {
           <Field.Input placeholder="Business Portal <no-reply@example.com>" {...emailForm.register('from')} />
         </Field>
         <Field label="Site URL" hint="Used to build emailed links, so it must be the address customers can reach.">
-          <Field.Input placeholder="https://myportal.idealbusiness.au" {...emailForm.register('siteUrl')} />
+          <Field.Input placeholder="https://australianbusinessportal.com" {...emailForm.register('siteUrl')} />
         </Field>
       </SettingsGroup>
 
