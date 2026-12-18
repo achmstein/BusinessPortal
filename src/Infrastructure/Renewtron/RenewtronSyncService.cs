@@ -118,11 +118,46 @@ public class RenewtronSyncService(
             context.ChangeTracker.Clear();
         }
 
+        try
+        {
+            await ReportSignInLinkAttemptsAsync(cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Only reporting: what isn't sent now goes on the next run.
+            logger.LogWarning(ex, "Reporting sign-in link tries to Renewtron failed");
+            context.ChangeTracker.Clear();
+        }
+
         var result = new RenewtronSyncResult(true, items.Count, created, updated, skipped, failed, null, keysApplied);
         logger.LogInformation(
             "Renewtron sync: {Fetched} renewals in window, {Created} logins created, {Updated} linked to existing logins, {Skipped} skipped, {Failed} failed, {Keys} ASIC keys applied",
             result.Fetched, result.Created, result.Updated, result.Skipped, result.Failed, keysApplied);
         return result;
+    }
+
+    /// <summary>Sends sign-in-link tries Renewtron hasn't had yet, oldest first, and marks
+    /// them sent. Renewtron uses them to show who got into the portal after paying.</summary>
+    private async Task ReportSignInLinkAttemptsAsync(CancellationToken ct)
+    {
+        const int batch = 500;
+        for (var round = 0; round < 10; round++)
+        {
+            var pending = await context.SignInLinkAttempts
+                .Where(a => a.ReportedAt == null)
+                .OrderBy(a => a.At)
+                .Take(batch)
+                .ToListAsync(ct);
+            if (pending.Count == 0) return;
+
+            await client.PostSignInLinkAttemptsAsync(
+                pending.Select(a => new RenewtronSignInLinkAttempt(a.Jti, a.Outcome, a.At.UtcDateTime, a.FromCheckout)).ToList(), ct);
+
+            var now = DateTimeOffset.UtcNow;
+            foreach (var a in pending) a.ReportedAt = now;
+            await context.SaveChangesAsync(ct);
+            if (pending.Count < batch) return;
+        }
     }
 
     private async Task<List<RenewtronRenewalItem>> FetchRenewalsAsync(RenewtronOptions current, CancellationToken ct)

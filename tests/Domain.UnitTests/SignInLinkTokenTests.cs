@@ -65,6 +65,22 @@ public class SignInLinkTokenTests
     }
 
     [Test]
+    public void ExpiredStillSaysWhichLink()
+    {
+        var token = SignInLinkToken.Create("alice@test.com", Key, Now.AddHours(72), Jti);
+        Assert.That(SignInLinkToken.TryRead(token, Key, Now.AddHours(73), out var claims), Is.EqualTo(SignInLinkToken.Failure.Expired));
+        Assert.That(claims?.Jti, Is.EqualTo(Jti.ToString("N")));
+    }
+
+    [Test]
+    public void BadSignatureGivesNoClaims()
+    {
+        var token = SignInLinkToken.Create("alice@test.com", Key, Now.AddHours(72), Jti);
+        Assert.That(SignInLinkToken.TryRead(token, new string('x', 40), Now, out var claims), Is.EqualTo(SignInLinkToken.Failure.BadSignature));
+        Assert.That(claims, Is.Null);
+    }
+
+    [Test]
     public void RejectsWrongKey()
     {
         var token = SignInLinkToken.Create("alice@test.com", Key, Now.AddHours(72), Jti);

@@ -69,6 +69,9 @@ public sealed class RenewtronSale
     public string? Tfn { get; set; }
 }
 
+/// <summary>One sign-in-link try, as Renewtron's partner API takes it.</summary>
+public sealed record RenewtronSignInLinkAttempt(string Jti, string Outcome, DateTime At, bool FromCheckout);
+
 public sealed record RenewtronKeyRequestBody(
     string BusinessName, string? Abn, string Email, string GivenNames, string FamilyName, string Phone,
     string? ExternalReference, string? DateOfBirth = null, string? Address = null);
@@ -194,6 +197,16 @@ public class RenewtronClient(HttpClient http, IOptionsMonitor<RenewtronOptions> 
         if (response.StatusCode == HttpStatusCode.NotFound) return null;
         await EnsureSuccessAsync(response, "ASIC document", ct);
         return await response.Content.ReadAsByteArrayAsync(ct);
+    }
+
+    /// <summary>Reports sign-in-link tries (POST /api/partner/sign-in-link-attempts) so
+    /// Renewtron's admin can see who got into the portal after paying.</summary>
+    public async Task PostSignInLinkAttemptsAsync(IReadOnlyList<RenewtronSignInLinkAttempt> attempts, CancellationToken ct)
+    {
+        using var request = Build(HttpMethod.Post, "/api/partner/sign-in-link-attempts");
+        request.Content = JsonContent.Create(new { attempts }, options: Json);
+        using var response = await http.SendAsync(request, ct);
+        await EnsureSuccessAsync(response, "sign-in link report", ct);
     }
 
     private static async Task EnsureSuccessAsync(HttpResponseMessage response, string what, CancellationToken ct)

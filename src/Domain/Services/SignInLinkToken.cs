@@ -63,11 +63,12 @@ public static class SignInLinkToken
             return Failure.Malformed;
 
         var expires = DateTimeOffset.FromUnixTimeSeconds(payload.exp);
-        if (expires <= now) return Failure.Expired;
 
+        // Claims come back for an expired link too (the signature is good), so the caller can
+        // say which link it was; it must not sign anyone in with them.
         claims = new Claims(payload.email.Trim().ToLowerInvariant(), expires, payload.jti,
             payload.nab is { } nab ? DateTimeOffset.FromUnixTimeSeconds(nab) : null);
-        return Failure.None;
+        return expires <= now ? Failure.Expired : Failure.None;
     }
 
     // Lower-case property names are the wire format — see the class summary.

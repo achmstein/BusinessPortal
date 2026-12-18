@@ -165,13 +165,11 @@ public static class AccountEndpoints
                 ILoggerFactory loggers,
                 CancellationToken ct) =>
             {
-                switch (links.Read(body.Token, out var claims))
-                {
-                    case SignInLinkToken.Failure.Expired:
-                        return Results.BadRequest(new SignInLinkError("expired"));
-                    case not SignInLinkToken.Failure.None:
-                        return Results.BadRequest(new SignInLinkError("invalid"));
-                }
+                var failure = links.Read(body.Token, out var claims);
+                if (failure == SignInLinkToken.Failure.Expired && claims is not null)
+                    return await SignInLinkAttempts.FailAsync(context, claims, "expired", ct);
+                if (failure != SignInLinkToken.Failure.None)
+                    return Results.BadRequest(new SignInLinkError("invalid"));
 
                 var user = await users.FindByEmailAsync(claims!.Email);
                 // Renewtron's checkout sends the customer here seconds after paying,
@@ -181,27 +179,28 @@ public static class AccountEndpoints
                 if (user is null && await OnDemandRenewtronSync.RunAsync(renewtronSync, loggers, ct))
                     user = await users.FindByEmailAsync(claims.Email);
                 // Still nothing — "not-ready" lets the page say to try again shortly.
-                if (user is null) return Results.BadRequest(new SignInLinkError("not-ready"));
+                if (user is null) return await SignInLinkAttempts.FailAsync(context, claims, "not-ready", ct);
 
                 // A checkout link only opens the account that purchase created: the payer
                 // typed the email, so an older account must be signed into the usual way.
                 if (claims.NotAccountBefore is { } notBefore && user.CreatedAt < notBefore)
-                    return Results.BadRequest(new SignInLinkError("existing-account"));
+                    return await SignInLinkAttempts.FailAsync(context, claims, "existing-account", ct);
 
                 // Staff accounts carry admin access and never sign in by link.
                 if (await users.IsInRoleAsync(user, Roles.Admin) || await users.IsLockedOutAsync(user))
-                    return Results.BadRequest(new SignInLinkError("invalid"));
+                    return await SignInLinkAttempts.FailAsync(context, claims, "invalid", ct);
 
                 if (await context.SignInLinkRedemptions.AnyAsync(r => r.Jti == claims.Jti, ct))
-                    return Results.BadRequest(new SignInLinkError("used"));
+                    return await SignInLinkAttempts.FailAsync(context, claims, "used", ct);
 
-                context.SignInLinkRedemptions.Add(new SignInLinkRedemption
+                var redemption = new SignInLinkRedemption
                 {
                     Jti = claims.Jti,
                     UserId = user.Id,
                     RedeemedAt = DateTimeOffset.UtcNow,
                     ExpiresAt = claims.Expires,
-                });
+                };
+                context.SignInLinkRedemptions.Add(redemption);
                 try
                 {
                     await context.SaveChangesAsync(ct);
@@ -209,10 +208,13 @@ public static class AccountEndpoints
                 catch (DbUpdateException)
                 {
                     // Two clicks racing: the primary key lets exactly one through.
-                    return Results.BadRequest(new SignInLinkError("used"));
+                    // Removing an unsaved row just stops tracking it, so the try can be saved.
+                    context.SignInLinkRedemptions.Remove(redemption);
+                    return await SignInLinkAttempts.FailAsync(context, claims, "used", ct);
                 }
 
                 await signIn.SignInAsync(user, isPersistent: false);
+                await SignInLinkAttempts.RecordAsync(context, claims, SignInLinkAttempts.SignedIn, ct);
                 return Results.Ok();
             })
             .RequireRateLimiting("sign-in-link")

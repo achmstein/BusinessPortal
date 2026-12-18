@@ -596,6 +596,38 @@ namespace BusinessPortal.Infrastructure.Data.Migrations
                     b.ToTable("RenewtronProvisionLogs");
                 });
 
+            modelBuilder.Entity("BusinessPortal.Domain.Entities.SignInLinkAttempt", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("FromCheckout")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Jti")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset?>("ReportedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReportedAt");
+
+                    b.ToTable("SignInLinkAttempts");
+                });
+
             modelBuilder.Entity("BusinessPortal.Domain.Entities.SignInLinkRedemption", b =>
                 {
                     b.Property<string>("Jti")
